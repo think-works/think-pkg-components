@@ -22,14 +22,17 @@ export type SiderCfg = {
   currentWidth?: number;
 };
 
-export const getSiderCfg = (mode?: LayoutWrapperSiderMode): SiderCfg => {
+export const getSiderCfg = (
+  mode?: LayoutWrapperSiderMode,
+  expandedWidth = HORIZONTAL_WIDTH,
+): SiderCfg => {
   if (mode === LayoutWrapperSiderMode.HORIZONTAL) {
     return {
       mode,
       collapsed: false,
-      siderWidth: HORIZONTAL_WIDTH,
-      collapsedWidth: HORIZONTAL_WIDTH,
-      currentWidth: HORIZONTAL_WIDTH,
+      siderWidth: expandedWidth,
+      collapsedWidth: expandedWidth,
+      currentWidth: expandedWidth,
     };
   }
 
@@ -49,6 +52,8 @@ export type SiderProps = {
    * 侧边栏菜单模式
    */
   mode?: LayoutWrapperSiderMode;
+  /** 水平菜单的展开宽度 */
+  expandedWidth?: number;
   /**
    * 顶部扩展
    */
@@ -72,6 +77,7 @@ const Sider = (props: SiderProps) => {
     className,
     style,
     mode,
+    expandedWidth,
     topExtend,
     bottomExtend,
     renderMenuTop,
@@ -85,7 +91,10 @@ const Sider = (props: SiderProps) => {
     });
   }, []);
 
-  const siderCfg = useMemo(() => getSiderCfg(mode), [mode]);
+  const siderCfg = useMemo(
+    () => getSiderCfg(mode, expandedWidth),
+    [mode, expandedWidth],
+  );
 
   const topCom = useMemo(() => {
     if (topExtend) {
