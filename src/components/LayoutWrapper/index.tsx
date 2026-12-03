@@ -1,10 +1,12 @@
 import { Layout } from "antd";
 import cls, { Argument } from "classnames";
+import { useEffect, useState } from "react";
 import Crumb, { CrumbProps } from "./Crumb";
 import Footer, { FooterProps } from "./Footer";
 import Header, { HeaderProps } from "./Header";
 import { useBreadcrumbVisibility, useSiderVisibility } from "./hooks";
 import stl from "./index.module.less";
+import { compactLayoutQuery, getLayoutSizing } from "./layoutSizing";
 import Sider, { getSiderCfg, SiderProps } from "./Sider";
 import { LayoutWrapperSiderMode } from "./type";
 
@@ -18,9 +20,11 @@ export type LayoutWrapperProps = {
   children?: React.ReactNode;
   /**
    * 最小页面宽度
-   * 默认值 1200
+   * 默认值 1200，开启 responsive 时为 1024
    */
   minPageWidth?: number;
+  /** 根据桌面浏览器宽度切换紧凑侧栏 */
+  responsive?: boolean;
   /**
    * 页面顶部
    * 快捷属性，等同于 headerProps.children
@@ -54,7 +58,8 @@ export const LayoutWrapper = (props: LayoutWrapperProps) => {
     className,
     style,
     children,
-    minPageWidth = 1200,
+    responsive = false,
+    minPageWidth = responsive ? 1024 : 1200,
     header,
     footer,
     headerProps,
@@ -69,16 +74,44 @@ export const LayoutWrapper = (props: LayoutWrapperProps) => {
     footerProps || {};
   const {
     mode: siderMode = LayoutWrapperSiderMode.VERTICAL,
+    expandedWidth,
     ...siderRestProps
   } = siderProps || {};
 
-  const { currentWidth = 0 } = getSiderCfg(siderMode);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    if (!responsive || typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia(compactLayoutQuery);
+    const update = () => setCompact(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, [responsive]);
+
+  const compactSider = responsive && compact;
+  const activeSiderMode = compactSider
+    ? LayoutWrapperSiderMode.VERTICAL
+    : siderMode;
+  const { currentWidth = 0 } = getSiderCfg(siderMode, expandedWidth);
+  const { currentWidth: compactWidth = 0 } = getSiderCfg(
+    LayoutWrapperSiderMode.VERTICAL,
+  );
 
   const showSider = useSiderVisibility();
   const showBreadcrumb = useBreadcrumbVisibility();
+  const { contentMinWidth } = getLayoutSizing({
+    preferredWidth: currentWidth,
+    compactWidth,
+    minPageWidth,
+    showSider: responsive ? showSider : true,
+    compact: compactSider,
+  });
 
   return (
-    <Layout className={cls(stl.layout, className)} style={style}>
+    <Layout
+      className={cls(stl.layout, responsive && stl.responsive, className)}
+      style={style}
+    >
       {headerChildren ? (
         <Header
           {...headerRestProps}
@@ -90,7 +123,8 @@ export const LayoutWrapper = (props: LayoutWrapperProps) => {
       <Layout className={stl.body}>
         {showSider ? (
           <Sider
-            mode={siderMode}
+            mode={activeSiderMode}
+            expandedWidth={expandedWidth}
             {...siderRestProps}
             className={cls(stl.sider, siderRestProps.className)}
           />
@@ -99,7 +133,7 @@ export const LayoutWrapper = (props: LayoutWrapperProps) => {
           <div
             className={stl.main}
             style={{
-              minWidth: minPageWidth - currentWidth,
+              minWidth: contentMinWidth,
             }}
           >
             {showBreadcrumb ? (
